@@ -1,0 +1,6 @@
+/benchmark
+*.exe
+*.test.exe
+*.out
+test-results/
+.claude/

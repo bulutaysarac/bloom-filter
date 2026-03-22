@@ -1,0 +1,65 @@
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 5
+
+  bloom-service:
+    build: .
+    command: ["/bloom-service"]
+    ports:
+      - "8081:8081"
+    environment:
+      - REDIS_ADDR=redis:6379
+      - PORT=8081
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8081/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 5
+
+  plain-service:
+    build: .
+    command: ["/plain-service"]
+    ports:
+      - "8082:8082"
+    environment:
+      - REDIS_ADDR=redis:6379
+      - PORT=8082
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8082/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 5
+
+  benchmark:
+    build: .
+    command: ["/benchmark", "-report", "/results/benchmark.json"]
+    environment:
+      - BLOOM_URL=http://bloom-service:8081
+      - PLAIN_URL=http://plain-service:8082
+    depends_on:
+      bloom-service:
+        condition: service_healthy
+      plain-service:
+        condition: service_healthy
+    profiles:
+      - benchmark
+
+  test:
+    build:
+      context: .
+      dockerfile: Dockerfile.test
+    profiles:
+      - test
